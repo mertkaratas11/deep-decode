@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep Decode — Deep Sea Puzzle</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --deep: #03090f;
+  --abyss: #060e18;
+  --water: #0a1628;
+  --glow: #00e5ff;
+  --glow2: #00ffb3;
+  --amber: #ffb347;
+  --text: #cde8f0;
+  --muted: #4a7a8a;
+  --danger: #ff4d6d;
+  --success: #00ffb3;
+}
+
+html, body {
+  height: 100%;
+  background: var(--deep);
+  color: var(--text);
+  font-family: 'Crimson Pro', serif;
+  overflow-x: hidden;
+}
+
+/* ── ANIMATED WATER BG ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 80%, rgba(0,100,180,.18) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 20%, rgba(0,60,120,.12) 0%, transparent 50%),
+    radial-gradient(ellipse 100% 80% at 50% 110%, rgba(0,180,255,.08) 0%, transparent 60%);
+  animation: waterShift 12s ease-in-out infinite alternate;
+}
+@keyframes waterShift {
+  0%   { opacity: .8; transform: scale(1); }
+  100% { opacity: 1;  transform: scale(1.04); }
+}
+
+/* ── BUBBLES ── */
+.bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.bubble {
+  position: absolute; bottom: -20px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.25), rgba(0,200,255,.06));
+  border: 1px solid rgba(0,220,255,.2);
+  animation: rise linear infinite;
+}
+@keyframes rise {
+  0%   { transform: translateY(0) translateX(0); opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: .6; }
+  100% { transform: translateY(-110vh) translateX(30px); opacity: 0; }
+}
+
+/* ── LAYOUT ── */
+.wrapper {
+  position: relative; z-index: 1;
+  max-width: 680px; margin: 0 auto;
+  padding: 40px 20px 100px;
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center;
+}
+
+/* ── HEADER ── */
+header {
+  text-align: center; margin-bottom: 36px;
+  animation: surfaceIn .8s ease both;
+}
+.title-eyebrow {
+  font-family: 'Crimson Pro', serif; font-weight: 300; font-style: italic;
+  font-size: .9rem; letter-spacing: .2em; color: var(--glow);
+  text-transform: uppercase; margin-bottom: 8px; opacity: .8;
+}
+header h1 {
+  font-family: 'Cinzel', serif; font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 700; letter-spacing: .04em; line-height: 1;
+  color: var(--text);
+  text-shadow: 0 0 40px rgba(0,229,255,.4), 0 0 80px rgba(0,229,255,.15);
+}
+header h1 span { color: var(--glow); }
+.subtitle {
+  margin-top: 10px; font-size: 1rem; color: var(--muted);
+  font-style: italic; letter-spacing: .03em;
+}
+
+/* ── SCORE BAR ── */
+.scorebar {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; margin-bottom: 28px; padding: 12px 20px;
+  background: rgba(0,20,40,.6); border: 1px solid rgba(0,229,255,.12);
+  border-radius: 8px; backdrop-filter: blur(8px);
+  animation: surfaceIn .8s .1s ease both;
+}
+.score-item { text-align: center; }
+.score-label { font-size: .65rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.score-val { font-family: 'Cinzel', serif; font-size: 1.3rem; color: var(--glow); margin-top: 2px; }
+.score-val.danger { color: var(--danger); }
+.score-val.good   { color: var(--success); }
+
+/* ── CARD ── */
+.card {
+  width: 100%; background: rgba(6,18,32,.8);
+  border: 1px solid rgba(0,229,255,.15);
+  border-radius: 14px; overflow: hidden;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(0,229,255,.08);
+  animation: surfaceIn .6s .15s ease both;
+}
+
+.card-top {
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid rgba(0,229,255,.08);
+  background: rgba(0,10,24,.4);
+}
+
+.creature-emoji { font-size: 3rem; margin-bottom: 10px; display: block; animation: bob 3s ease-in-out infinite; }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+.round-label {
+  font-size: .7rem; letter-spacing: .16em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 6px;
+}
+.clue-text {
+  font-size: 1.15rem; line-height: 1.65; color: var(--text);
+  font-style: italic;
+}
+.clue-text strong { color: var(--glow); font-style: normal; }
+
+/* ── PUZZLE AREA ── */
+.puzzle-area { padding: 24px 28px; }
+
+.puzzle-type-label {
+  font-size: .68rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 14px;
+}
+
+/* Anagram tiles */
+.tiles-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.tile {
+  min-width: 36px; height: 40px; padding: 0 10px;
+  background: rgba(0,229,255,.07); border: 1.5px solid rgba(0,229,255,.25);
+  border-radius: 6px; color: var(--glow); font-family: 'Cinzel', serif; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; user-select: none;
+  transition: background .15s, border-color .15s, transform .1s, opacity .2s;
+}
+.tile:hover { background: rgba(0,229,255,.16); border-color: var(--glow); transform: translateY(-2px); }
+.tile.used { opacity: .2; pointer-events: none; }
+.tile.selected { background: rgba(0,255,179,.15); border-color: var(--glow2); color: var(--glow2); }
+
+.answer-row {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 18px; flex-wrap: wrap;
+}
+.answer-slot {
+  min-width: 36px; height: 40px; padding: 0 10px;
+  border-bottom: 2px solid rgba(0,229,255,.35);
+  color: var(--text); font-family: 'Cinzel', serif; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: border-color .15s;
+  letter-spacing: .05em;
+}
+.answer-slot.filled { border-color: var(--glow); color: var(--glow); }
+.answer-slot.space { min-width: 14px; border: none; color: transparent; }
+
+/* Multiple choice */
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.choice-btn {
+  padding: 13px 16px; background: rgba(0,229,255,.05);
+  border: 1.5px solid rgba(0,229,255,.18); border-radius: 8px;
+  color: var(--text); font-family: 'Crimson Pro', serif; font-size: 1rem;
+  cursor: pointer; text-align: left; line-height: 1.4;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+.choice-btn:hover { background: rgba(0,229,255,.12); border-color: var(--glow); transform: translateY(-1px); }
+.choice-btn.correct { background: rgba(0,255,179,.12); border-color: var(--success); color: var(--success); }
+.choice-btn.wrong   { background: rgba(255,77,109,.1);  border-color: var(--danger);  color: var(--danger); }
+.choice-btn:disabled { cursor: default; transform: none; }
+
+/* True/False */
+.tf-row { display: flex; gap: 12px; margin-bottom: 18px; }
+.tf-btn {
+  flex: 1; padding: 14px; background: rgba(0,229,255,.05);
+  border: 1.5px solid rgba(0,229,255,.18); border-radius: 8px;
+  color: var(--text); font-family: 'Cinzel', serif; font-size: 1rem; letter-spacing: .06em;
+  cursor: pointer; text-align: center;
+  transition: background .15s, border-color .15s, transform .1s;
+}
+.tf-btn:hover { background: rgba(0,229,255,.12); border-color: var(--glow); transform: translateY(-1px); }
+.tf-btn.correct { background: rgba(0,255,179,.12); border-color: var(--success); color: var(--success); }
+.tf-btn.wrong   { background: rgba(255,77,109,.1);  border-color: var(--danger);  color: var(--danger); }
+.tf-btn:disabled { cursor: default; transform: none; }
+
+/* ── FEEDBACK ── */
+.feedback {
+  padding: 12px 16px; border-radius: 8px; font-size: .92rem; line-height: 1.5;
+  display: none; margin-bottom: 16px;
+}
+.feedback.show { display: block; animation: fadeUp .3s ease; }
+.feedback.correct-fb { background: rgba(0,255,179,.08); border: 1px solid rgba(0,255,179,.3); color: var(--success); }
+.feedback.wrong-fb   { background: rgba(255,77,109,.08); border: 1px solid rgba(255,77,109,.3); color: var(--danger); }
+
+/* ── BUTTONS ── */
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn {
+  font-family: 'Cinzel', serif; font-size: .8rem; letter-spacing: .1em;
+  text-transform: uppercase; padding: 10px 22px; border-radius: 6px;
+  cursor: pointer; border: 1.5px solid; transition: all .2s;
+}
+.btn-primary { background: transparent; border-color: var(--glow); color: var(--glow); }
+.btn-primary:hover { background: var(--glow); color: var(--deep); }
+.btn-ghost { background: transparent; border-color: var(--muted); color: var(--muted); }
+.btn-ghost:hover { border-color: var(--text); color: var(--text); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+/* ── ANAGRAM CHECK ── */
+.check-row { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.anagram-input {
+  flex: 1; min-width: 160px;
+  background: rgba(0,20,40,.7); border: 1.5px solid rgba(0,229,255,.2);
+  color: var(--glow); font-family: 'Cinzel', serif; font-size: .95rem; letter-spacing: .08em;
+  padding: 9px 14px; border-radius: 6px; outline: none;
+  transition: border-color .2s;
+}
+.anagram-input:focus { border-color: var(--glow); }
+.anagram-input::placeholder { color: var(--muted); font-family: 'Crimson Pro', serif; letter-spacing: 0; }
+
+/* ── END SCREEN ── */
+.end-screen {
+  text-align: center; padding: 40px 20px;
+  display: none;
+}
+.end-screen.show { display: block; animation: surfaceIn .6s ease; }
+.end-trophy { font-size: 4rem; margin-bottom: 16px; animation: bob 2s ease-in-out infinite; }
+.end-title { font-family: 'Cinzel', serif; font-size: 2rem; color: var(--glow); margin-bottom: 8px; }
+.end-subtitle { font-style: italic; color: var(--muted); margin-bottom: 24px; font-size: 1.05rem; }
+.end-stats { display: flex; justify-content: center; gap: 32px; margin-bottom: 32px; }
+.end-stat-val { font-family: 'Cinzel', serif; font-size: 2rem; color: var(--glow2); }
+.end-stat-label { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+
+/* ── PROGRESS ── */
+.progress-dots {
+  display: flex; gap: 6px; justify-content: center; margin-bottom: 28px;
+  animation: surfaceIn .8s .2s ease both;
+}
+.dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: rgba(0,229,255,.15); border: 1px solid rgba(0,229,255,.2);
+  transition: all .3s;
+}
+.dot.done    { background: var(--glow2); border-color: var(--glow2); box-shadow: 0 0 8px var(--glow2); }
+.dot.current { background: var(--glow);  border-color: var(--glow);  box-shadow: 0 0 10px var(--glow); }
+.dot.wrong-dot { background: var(--danger); border-color: var(--danger); }
+
+.answer-slot.drag-over { border-color: var(--glow2); background: rgba(0,255,179,.1); }
+.tile.dragging { opacity: .35; transform: scale(.95); }
+
+
+@keyframes fadeUp    { from { opacity:0; transform:translateY(8px);  } to { opacity:1; transform:translateY(0); } }
+@keyframes shake     { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 60%{transform:translateX(6px)} }
+.shake { animation: shake .35s ease; }
+@keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.15)} 100%{transform:scale(1)} }
+.pop { animation: pop .3s ease; }
+</style>
+</head>
+<body>
+
+<div class="bubbles" id="bubbles"></div>
+
+<div class="wrapper">
+
+  <header>
+    <div class="title-eyebrow">Deep Sea Intelligence Test</div>
+    <h1>Deep <span>Decode</span></h1>
+    <p class="subtitle">How well do you know the ocean's strangest minds?</p>
+  </header>
+
+  <div class="scorebar">
+    <div class="score-item">
+      <div class="score-label">Score</div>
+      <div class="score-val" id="score-val">0</div>
+    </div>
+    <div class="score-item">
+      <div class="score-label">Round</div>
+      <div class="score-val" id="round-val">1 / 10</div>
+    </div>
+    <div class="score-item">
+      <div class="score-label">Level</div>
+      <div class="score-val" id="level-badge" style="font-size:.85rem">🌊 Shallow Waters</div>
+    </div>
+    <div class="score-item">
+      <div class="score-label">Lives</div>
+      <div class="score-val danger" id="lives-val">❤️❤️❤️</div>
+    </div>
+  </div>
+
+  <div class="progress-dots" id="progress-dots"></div>
+
+  <!-- GAME CARD -->
+  <div class="card" id="game-card">
+    <div class="card-top">
+      <span class="creature-emoji" id="creature-emoji">🦑</span>
+      <div class="round-label" id="round-label">Round 1 — Anagram</div>
+      <div class="clue-text" id="clue-text"></div>
+    </div>
+    <div class="puzzle-area" id="puzzle-area"></div>
+  </div>
+
+  <!-- LEVEL COMPLETE SCREEN -->
+  <div class="end-screen" id="level-screen">
+    <div class="end-trophy" id="lc-emoji">🎉</div>
+    <div class="end-title" id="lc-title">Level Complete!</div>
+    <div class="end-subtitle" id="lc-subtitle"></div>
+    <div class="end-stats">
+      <div class="end-stat">
+        <div class="end-stat-val" id="lc-score">0</div>
+        <div class="end-stat-label">Score so far</div>
+      </div>
+      <div class="end-stat">
+        <div class="end-stat-val" id="lc-correct">0</div>
+        <div class="end-stat-label">Correct</div>
+      </div>
+    </div>
+    <div style="margin-bottom:24px; padding:16px 20px; background:rgba(0,229,255,.06); border:1px solid rgba(0,229,255,.15); border-radius:10px; text-align:center;">
+      <div style="font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Next Level</div>
+      <div style="font-family:'Cinzel',serif;font-size:1.2rem;color:var(--glow)" id="lc-next-name"></div>
+      <div style="font-size:.8rem;color:var(--muted);margin-top:4px;" id="lc-next-depth"></div>
+    </div>
+    <button class="btn btn-primary" onclick="startNextLevel()" style="margin:0 auto;display:block;">Dive Deeper →</button>
+  </div>
+
+  <!-- END SCREEN -->
+  <div class="end-screen" id="end-screen">
+    <div class="end-trophy" id="end-trophy">🏆</div>
+    <div class="end-title" id="end-title">Mission Complete!</div>
+    <div class="end-subtitle" id="end-subtitle">You've surfaced from the deep.</div>
+    <div class="end-stats">
+      <div class="end-stat">
+        <div class="end-stat-val" id="final-score">0</div>
+        <div class="end-stat-label">Points</div>
+      </div>
+      <div class="end-stat">
+        <div class="end-stat-val" id="final-correct">0</div>
+        <div class="end-stat-label">Correct</div>
+      </div>
+      <div class="end-stat">
+        <div class="end-stat-val" id="final-pct">0%</div>
+        <div class="end-stat-label">Accuracy</div>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="restartGame()" style="margin:0 auto;display:block;">Dive Again</button>
+  </div>
+
+</div>
+
+<script>
+// ── BUBBLES ──
+(function(){
+  const c = document.getElementById('bubbles');
+  for(let i=0;i<18;i++){
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    const sz = 4 + Math.random()*14;
+    b.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}%;animation-duration:${8+Math.random()*16}s;animation-delay:${Math.random()*12}s;`;
+    c.appendChild(b);
+  }
+})();
+
+// ── PUZZLE DATA ──
+const PUZZLES = [
+  {
+    type: 'anagram',
+    emoji: '🦑',
+    clue: 'This creature has <strong>three hearts</strong>, blue blood, and can change colour in milliseconds. Unscramble its name:',
+    answer: 'OCTOPUS',
+    scramble: 'USOOCTP',
+    fact: '🧠 Octopuses are so intelligent they can open jars, solve mazes, and even recognise human faces!'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦈',
+    clue: 'True or False: <strong>Sharks must keep swimming constantly</strong> or they will sink and suffocate.',
+    answer: false,
+    fact: '🦈 False! Many sharks, like nurse sharks and wobbegongs, can rest on the seafloor. Only a few species must keep moving.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🪼',
+    clue: 'The immortal jellyfish (<em>Turritopsis dohrnii</em>) is the only known animal that can:',
+    choices: ['Survive in boiling water', 'Reverse its ageing process', 'Live without oxygen', 'Clone itself when threatened'],
+    answer: 1,
+    fact: '♾️ When stressed, it reverts to its juvenile polyp stage — effectively resetting its biological clock. True biological immortality!'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐡',
+    clue: 'This deep-sea fish uses a bioluminescent lure dangling from its head to attract prey in total darkness. Unscramble it:',
+    answer: 'ANGLERFISH',
+    scramble: 'RIGHLANEFS',
+    fact: '💡 The light is produced by bacteria living in symbiosis inside the lure. It glows in the complete darkness of the deep ocean.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐋',
+    clue: 'Which whale produces the <strong>loudest sound</strong> of any animal on Earth?',
+    choices: ['Blue Whale', 'Sperm Whale', 'Humpback Whale', 'Fin Whale'],
+    answer: 1,
+    fact: '📢 Sperm whale clicks can reach 230 decibels — louder than a jet engine! They use these to echolocate squid in total darkness.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦀',
+    clue: 'True or False: <strong>Mantis shrimp</strong> can see more colours than any other animal on Earth, with 16 types of colour receptors.',
+    answer: true,
+    fact: '🌈 True! Humans have 3 types of colour receptors; mantis shrimp have 16. They can also see ultraviolet and polarised light.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐙',
+    clue: 'Nicknamed the "living fossil", this creature has barely changed in <strong>450 million years</strong> and has 10 tentacles with suckers. Unscramble:',
+    answer: 'NAUTILUS',
+    scramble: 'SUITLUNA',
+    fact: '🐚 The nautilus shell is a perfect logarithmic spiral. It predates the dinosaurs by 200 million years!'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐠',
+    clue: 'What is the deepest point in Earth\'s ocean, reaching nearly <strong>11,000 metres</strong> below sea level?',
+    choices: ['Puerto Rico Trench', 'Java Trench', 'Challenger Deep', 'Molloy Deep'],
+    answer: 2,
+    fact: '🌊 Challenger Deep in the Mariana Trench is so deep that Mount Everest could be placed inside with over a mile to spare!'
+  },
+  {
+    type: 'anagram',
+    emoji: '🦭',
+    clue: 'This gentle giant is a slow-moving sea mammal sometimes called a "sea cow". Unscramble its name:',
+    answer: 'MANATEE',
+    scramble: 'AATNEEM',
+    fact: '🌿 Manatees are more closely related to elephants than to whales! They graze on underwater plants for up to 8 hours a day.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐬',
+    clue: 'True or False: <strong>Dolphins sleep with one eye open</strong>, keeping half their brain awake at a time.',
+    answer: true,
+    fact: '😴 True! This is called unihemispheric slow-wave sleep. It lets them keep swimming, breathing, and watching for danger while resting.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🦞',
+    clue: 'How do lobsters communicate with each other?',
+    choices: ['By flashing colour patterns', 'By releasing urine from their faces', 'By clicking their claws in morse code', 'By vibrating their antennae'],
+    answer: 1,
+    fact: '💛 Lobsters urinate from openings on their faces! They squirt urine containing pheromones to attract mates and establish dominance.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🦷',
+    clue: 'This fearsome prehistoric shark, now extinct, had teeth the size of a human hand. Unscramble its name:',
+    answer: 'MEGALODON',
+    scramble: 'ONDAGEMGL',
+    fact: '🦷 Megalodon could reach 18 metres long. Its bite force was estimated at 108,000 newtons — the most powerful of any creature ever known.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐙',
+    clue: 'True or False: <strong>Sea otters hold hands</strong> while sleeping so they don\'t drift apart.',
+    answer: true,
+    fact: '🤝 True! This is called a "raft". Groups of otters float together and hold paws to stay close. A single raft can hold hundreds of otters!'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🪸',
+    clue: 'What percentage of Earth\'s ocean floor has been <strong>mapped in high resolution</strong>?',
+    choices: ['About 100%', 'About 75%', 'About 50%', 'Less than 25%'],
+    answer: 3,
+    fact: '🗺️ We have better maps of Mars and the Moon than our own ocean floor! Most of the deep sea remains completely unexplored.'
+  },
+  {
+    type: 'anagram',
+    emoji: '⭐',
+    clue: 'This echinoderm has no brain, no blood, and can regenerate an entire lost limb. Unscramble it:',
+    answer: 'STARFISH',
+    scramble: 'SFHRTAIS',
+    fact: '⭐ Starfish (sea stars) can evert their stomachs outside their body to digest prey! Some species can live for 35 years.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐋',
+    clue: 'True or False: <strong>Blue whales</strong> have hearts the size of a small car, and you could crawl through their arteries.',
+    answer: true,
+    fact: '❤️ True! A blue whale\'s heart weighs around 180 kg and beats only 4–8 times per minute when diving. Their arteries are wide enough for a child to swim through.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🦑',
+    clue: 'The colossal squid has the largest <strong>eyes</strong> of any known animal. How wide can they grow?',
+    choices: ['Up to 5 cm', 'Up to 10 cm', 'Up to 27 cm', 'Up to 50 cm'],
+    answer: 2,
+    fact: '👁️ At up to 27 cm across — the size of a dinner plate — colossal squid eyes can detect the faint bioluminescence of predators in the deep dark.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐡',
+    clue: 'This colourful reef fish can change sex from female to male — as seen in a famous animated film. Unscramble it:',
+    answer: 'CLOWNFISH',
+    scramble: 'LWFHSOICN',
+    fact: '🎬 Clownfish live in anemones. If the dominant female dies, the male changes sex to become the new female — so "Finding Nemo" has the biology backwards!'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🌡️',
+    clue: 'Hydrothermal vents on the ocean floor can reach temperatures of:',
+    choices: ['50°C', '150°C', '400°C', '1000°C'],
+    answer: 2,
+    fact: '🔥 Vent water can exceed 400°C without boiling because of the extreme deep-sea pressure. Entire ecosystems thrive here with no sunlight — powered by chemosynthesis instead of photosynthesis.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐳',
+    clue: 'This enormous ocean mammal is famous for its haunting songs that can travel thousands of kilometres through water. Unscramble it:',
+    answer: 'HUMPBACK',
+    scramble: 'KACBPHUM',
+    fact: '🎵 Humpback whale songs can last up to 30 minutes and evolve over time — males in the same region gradually adopt new melodies from each other!'
+  },
+
+  // ── LEVEL 3: The Midnight Zone (1000–4000m) ──
+  {
+    type: 'multiChoice',
+    emoji: '🦠',
+    clue: 'What is the scientific term for organisms that thrive in extreme environments like volcanic vents or polar ice?',
+    choices: ['Extremophiles', 'Halophytes', 'Abyssinians', 'Thermovores'],
+    answer: 0,
+    fact: '🔬 Extremophiles include bacteria that live in boiling acid, frozen glaciers, and the crushing dark of the deep ocean — expanding our idea of where life can exist.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐙',
+    clue: 'True or False: The <strong>mimic octopus</strong> can impersonate over 15 different species including lionfish, flatfish, and sea snakes.',
+    answer: true,
+    fact: '🎭 True! The mimic octopus, discovered in 1998, can change shape, colour, and behaviour to convincingly impersonate dangerous animals and deter predators.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🦈',
+    clue: 'This filter-feeding shark is the largest fish in the ocean and can grow up to 12 metres. Unscramble its name:',
+    answer: 'WHALESHARK',
+    scramble: 'HLASREAKHW',
+    fact: '🐋 Despite its size, the whale shark feeds only on plankton and tiny fish. Each one has a unique spot pattern — like a fingerprint!'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐟',
+    clue: 'Which fish can survive out of water for up to <strong>four years</strong> by burying itself in dried mud?',
+    choices: ['Mudskipper', 'African lungfish', 'Walking catfish', 'Climbing perch'],
+    answer: 1,
+    fact: '😴 The African lungfish enters a state called estivation — it wraps itself in a mucus cocoon and waits for rain, surviving on stored body tissue.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌊',
+    clue: 'This undersea landscape feature is a long, narrow depression in the ocean floor — the deepest places on Earth. Unscramble it:',
+    answer: 'TRENCH',
+    scramble: 'HCNTRE',
+    fact: '🗺️ Ocean trenches form where tectonic plates collide. The Mariana Trench, the deepest, plunges nearly 11 kilometres below sea level.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦀',
+    clue: 'True or False: <strong>Horseshoe crabs</strong> are more closely related to spiders and scorpions than to true crabs.',
+    answer: true,
+    fact: '🕷️ True! Despite the name, horseshoe crabs are chelicerates — relatives of arachnids. Their blue blood contains a compound used to test medical equipment for bacterial contamination.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐬',
+    clue: 'Bottlenose dolphins have been observed doing something remarkable with pufferfish. What?',
+    choices: ['Using them as tools to dig for food', 'Deliberately getting intoxicated on their toxins', 'Teaching them to perform tricks', 'Riding on their backs for fun'],
+    answer: 1,
+    fact: '🤯 Dolphins gently pass pufferfish between each other and appear to enter a trance-like state from the low doses of toxin — suggesting deliberate recreational behaviour!'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌿',
+    clue: 'Vast underwater forests made of giant algae, home to hundreds of species. Unscramble this word:',
+    answer: 'KELP',
+    scramble: 'LEPK',
+    fact: '🌿 Giant kelp can grow up to 60cm per day and reach 45 metres tall. These forests absorb CO₂ and shelter thousands of species including otters, fish, and seals.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐠',
+    clue: 'True or False: <strong>Parrotfish</strong> produce most of the white sand on tropical beaches by grinding up coral with their teeth.',
+    answer: true,
+    fact: '🏖️ True! A single parrotfish can produce up to 90kg of sand per year. They eat algae-covered coral, digest it, and excrete fine white sand particles.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🦑',
+    clue: 'How do cuttlefish communicate with each other?',
+    choices: ['Through ultrasonic clicks', 'By rapidly changing skin patterns', 'By releasing chemical trails', 'By bumping tentacles'],
+    answer: 1,
+    fact: '💬 Cuttlefish have millions of specialised skin cells called chromatophores that allow them to produce complex, moving patterns — like a living television screen.'
+  },
+
+  // ── LEVEL 4: The Abyssal Plain (4000–6000m) ──
+  {
+    type: 'anagram',
+    emoji: '🐸',
+    clue: 'This amphibian-like fish can walk on land using its fins and breathe air. Unscramble it:',
+    answer: 'MUDSKIPPER',
+    scramble: 'UPDMRSIKEP',
+    fact: '🚶 Mudskippers spend most of their time out of water! They can climb trees, dig burrows, and even perform push-ups to attract mates.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🌊',
+    clue: 'True or False: The ocean produces <strong>more than half</strong> of the oxygen we breathe.',
+    answer: true,
+    fact: '🌬️ True! Tiny marine plants called phytoplankton produce 50–80% of Earth\'s oxygen. Every second breath you take comes from the ocean.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🦈',
+    clue: 'What unique ability does the <strong>Greenland shark</strong> possess?',
+    choices: ['It can glow in the dark', 'It can live for over 400 years', 'It can survive in freshwater', 'It can regenerate lost fins'],
+    answer: 1,
+    fact: '⏳ Greenland sharks grow just 1cm per year and may live over 500 years — making them the longest-lived vertebrate known to science.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🫧',
+    clue: 'The process by which deep-sea creatures produce their own light. Unscramble this word:',
+    answer: 'BIOLUMINESCENCE',
+    scramble: 'ECOIILBNUELSMNC',
+    fact: '✨ Over 75% of deep-sea animals produce bioluminescence. It\'s used for hunting, communication, camouflage, and attracting mates in the pitch-black abyss.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐡',
+    clue: 'What is the deadly toxin found in pufferfish called?',
+    choices: ['Ciguatoxin', 'Tetrodotoxin', 'Saxitoxin', 'Palytoxin'],
+    answer: 1,
+    fact: '☠️ Tetrodotoxin is 1,200 times more poisonous than cyanide. There\'s no antidote — yet in Japan, trained chefs prepare pufferfish (fugu) as a delicacy.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐙',
+    clue: 'True or False: An octopus has <strong>nine brains</strong> — one central brain and one in each arm.',
+    answer: true,
+    fact: '🧠 True! Two-thirds of an octopus\'s neurons are in its arms, which can act semi-independently. Each arm can taste, touch, and make basic decisions on its own.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🦭',
+    clue: 'This large diving marine mammal uses echolocation and has the longest migration of any mammal. Unscramble it:',
+    answer: 'SPERMWHALE',
+    scramble: 'HRESAELWMP',
+    fact: '🌊 Sperm whales can dive over 3km deep and hold their breath for 90 minutes. Their clicks are the loudest sounds produced by any animal.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐚',
+    clue: 'What is the collective noun for a group of jellyfish?',
+    choices: ['A bloom', 'A swarm', 'A school', 'A fleet'],
+    answer: 0,
+    fact: '🪼 A bloom (or smack!) of jellyfish can contain millions of individuals. Blooms are increasing worldwide due to warming oceans and overfishing.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌋',
+    clue: 'An underwater mountain formed by volcanic activity, often a biodiversity hotspot. Unscramble it:',
+    answer: 'SEAMOUNT',
+    scramble: 'MAUTSEON',
+    fact: '🏔️ There are over 30,000 seamounts in the ocean. Many are hotspots of marine life, as they deflect currents upward bringing nutrients from the deep.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦐',
+    clue: 'True or False: <strong>Pistol shrimp</strong> can snap their claws so fast it creates a bubble that briefly reaches the temperature of the surface of the sun.',
+    answer: true,
+    fact: '💥 True! The snapping claw creates a cavitation bubble reaching ~5,000°C for a fraction of a second — stunning or killing prey. The snap is also one of the loudest sounds in the ocean.'
+  },
+
+  // ── LEVEL 5: Hadal Zone (6000–11000m) ──
+  {
+    type: 'multiChoice',
+    emoji: '🧬',
+    clue: 'What percentage of marine species are estimated to be <strong>yet undiscovered</strong>?',
+    choices: ['About 10%', 'About 35%', 'About 50%', 'Over 80%'],
+    answer: 3,
+    fact: '🔭 Scientists estimate we\'ve discovered fewer than 20% of ocean species. New creatures are found every year — from giant squid to glowing sharks.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐠',
+    clue: 'This symbiotic relationship between a fish and a sea anemone protects both — made famous by animation. Unscramble the fish:',
+    answer: 'ANEMONEFISH',
+    scramble: 'SIFEHMONAEN',
+    fact: '🌺 Anemonefish are immune to anemone stings due to a protective mucus coating. They protect the anemone from predators in return for shelter.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦈',
+    clue: 'True or False: <strong>Sharks are older than trees</strong> — they existed before forests evolved on land.',
+    answer: true,
+    fact: '🌲 True! Sharks have existed for ~450 million years. Trees only evolved ~350 million years ago. Sharks survived all five mass extinctions!'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐋',
+    clue: 'What is the term for the layer of ocean where sunlight barely penetrates, between 200–1000m depth?',
+    choices: ['The Photic Zone', 'The Mesopelagic Zone', 'The Benthic Zone', 'The Hadal Zone'],
+    answer: 1,
+    fact: '🌑 The mesopelagic (or twilight) zone is home to vast numbers of fish and invertebrates that migrate upward at night to feed — the largest daily migration on Earth.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🪸',
+    clue: 'The world\'s largest living structure, visible from space, is this Australian reef system. Unscramble it:',
+    answer: 'GREATBARRIERREEF',
+    scramble: 'FERABRTERAIRREEG',
+    fact: '🐠 The Great Barrier Reef spans 2,300km and contains over 2,900 individual reefs. It supports 1,500 fish species and 4,000 mollusk species.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🌊',
+    clue: 'True or False: Sound travels <strong>faster</strong> through water than through air.',
+    answer: true,
+    fact: '🔊 True! Sound travels at ~343m/s in air but ~1,480m/s in water — more than four times faster. This is why whales can communicate across entire ocean basins.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🦀',
+    clue: 'The Yeti crab, discovered in 2005, uses its hairy claws to:',
+    choices: ['Filter microplastics from the water', 'Farm bacteria as its primary food source', 'Build nests from deep-sea sediment', 'Sense electrical fields from prey'],
+    answer: 1,
+    fact: '🦀 Yeti crabs wave their claws over hydrothermal vents, cultivating chemosynthetic bacteria in their hair — then eat the bacteria. They\'re essentially farming their food!'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐟',
+    clue: 'This transparent, gelatinous sea creature is actually the world\'s largest invertebrate by weight. Unscramble it:',
+    answer: 'COLOSSALSQUID',
+    scramble: 'AOLSDUSCLIQOLS',
+    fact: '🦑 The colossal squid can weigh up to 700kg — heavier than a horse! It lives in Antarctic waters and is only known from a handful of specimens.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐬',
+    clue: 'True or False: <strong>Orcas (killer whales)</strong> are actually the largest members of the dolphin family.',
+    answer: true,
+    fact: '🐬 True! Despite being called whales, orcas are dolphins. They\'re highly intelligent apex predators with complex social structures and regional "dialects".'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🧊',
+    clue: 'What unique adaptation allows the <strong>icefish</strong> of Antarctica to survive in freezing water?',
+    choices: ['Antifreeze proteins in their blood', 'Transparent blood with no haemoglobin', 'A thick layer of insulating fat', 'Hibernation during winter months'],
+    answer: 1,
+    fact: '🩸 Icefish have completely transparent blood — no red blood cells or haemoglobin at all! They absorb oxygen directly through their skin and rely on a massive heart to circulate blood.'
+  },
+
+  // ── LEVEL 6: Coral Kingdom ──
+  {
+    type: 'anagram',
+    emoji: '🪸',
+    clue: 'Coral reefs are built by tiny animals called coral polyps that secrete this hard substance. Unscramble it:',
+    answer: 'CALCIUM',
+    scramble: 'UIMCALC',
+    fact: '🪸 Coral reefs cover less than 1% of the ocean floor but support 25% of all marine species. They\'re sometimes called the "rainforests of the sea".'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🌡️',
+    clue: 'When coral "bleaches", what has happened?',
+    choices: ['It has been eaten by crown-of-thorns starfish', 'It has expelled its symbiotic algae due to stress', 'It has reached the end of its natural lifespan', 'It has been covered by a layer of sediment'],
+    answer: 1,
+    fact: '🌡️ Coral bleaching occurs when water is too warm and the coral expels its symbiotic algae (zooxanthellae), losing its colour and food source. If the stress continues, the coral dies.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦈',
+    clue: 'True or False: <strong>Bull sharks</strong> are the only sharks that can survive in both saltwater and freshwater.',
+    answer: false,
+    fact: '🦈 False! Several sharks can tolerate freshwater, including river sharks and the speartooth shark. But bull sharks are the most famous — they\'ve been found kilometres up rivers.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐚',
+    clue: 'This type of sea creature has a hard external skeleton, five-point symmetry, and includes sea urchins and sea stars. Unscramble it:',
+    answer: 'ECHINODERM',
+    scramble: 'DIEHCNOMER',
+    fact: '⭐ Echinoderms are the only animals with water vascular systems — they move using hundreds of tiny tube feet operated by water pressure!'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐙',
+    clue: 'What is the lifespan of most octopus species?',
+    choices: ['1–2 years', '5–10 years', '15–20 years', '30–40 years'],
+    answer: 0,
+    fact: '⏱️ Most octopuses live only 1–2 years! They reproduce once, then die shortly after. The giant Pacific octopus, one of the longest-lived, reaches just 3–5 years.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐋',
+    clue: 'True or False: <strong>Narwhals</strong> use their long spiral tusk primarily for fighting rival males.',
+    answer: false,
+    fact: '🦄 False! Studies show narwhals use their tusks (actually an elongated tooth) to sense their environment — detecting temperature, pressure, and salinity. It\'s more like a sensory organ than a weapon.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌊',
+    clue: 'The circular ocean current systems driven by wind and Earth\'s rotation that dominate each ocean basin. Unscramble this word:',
+    answer: 'GYRES',
+    scramble: 'EYSGR',
+    fact: '🌀 The five major ocean gyres are where much of the ocean\'s plastic waste accumulates. The Great Pacific Garbage Patch sits within the North Pacific Gyre.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🦐',
+    clue: 'What colour is the blood of most crustaceans and molluscs, including lobsters and octopuses?',
+    choices: ['Red', 'Yellow', 'Blue', 'Green'],
+    answer: 2,
+    fact: '💙 Blue! Their blood uses haemocyanin (copper-based) instead of haemoglobin (iron-based) to carry oxygen. It turns blue when oxygenated.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐟',
+    clue: 'This large pelagic fish is one of the fastest in the ocean, reaching 129 km/h. Unscramble it:',
+    answer: 'SAILFISH',
+    scramble: 'LISAISFH',
+    fact: '⚡ The sailfish is the fastest fish in the ocean. Its impressive dorsal fin can be raised or lowered and is thought to help herd schools of fish.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦀',
+    clue: 'True or False: <strong>Coconut crabs</strong> — the world\'s largest land arthropod — can climb trees and crack open coconuts.',
+    answer: true,
+    fact: '🥥 True! Coconut crabs can grow up to 1 metre across and weigh 4kg. They can climb 6-metre palm trees and use their powerful claws to crack coconuts open.'
+  },
+
+  // ── LEVEL 7: Migration & Navigation ──
+  {
+    type: 'multiChoice',
+    emoji: '🐢',
+    clue: 'Sea turtles navigate thousands of miles using what natural ability?',
+    choices: ['Star patterns', 'Ocean currents', 'Earth\'s magnetic field', 'Water temperature gradients'],
+    answer: 2,
+    fact: '🧭 Sea turtles have magnetite crystals in their brains that allow them to sense Earth\'s magnetic field like a GPS. They return to the exact beach where they were born to lay eggs.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🐟',
+    clue: 'This silver fish travels from rivers to the ocean and back to breed — a journey of thousands of miles. Unscramble it:',
+    answer: 'SALMON',
+    scramble: 'MONALS',
+    fact: '🏞️ Salmon return to the exact stream where they were born using smell and magnetic sensing. After spawning, they die — their bodies fertilising the forest around the river.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦅',
+    clue: 'True or False: The <strong>Arctic tern</strong> makes the longest migration of any animal, travelling up to 90,000km per year.',
+    answer: true,
+    fact: '🌍 True! The Arctic tern migrates from the Arctic to the Antarctic and back every year — experiencing more daylight than any other creature on Earth.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐬',
+    clue: 'How do dolphins use echolocation to hunt?',
+    choices: ['They emit light pulses from their eyes', 'They produce clicks that bounce off objects back to them', 'They detect electrical fields using their snouts', 'They feel vibrations through the lateral line'],
+    answer: 1,
+    fact: '📡 Dolphins emit high-frequency clicks through their foreheads and interpret the returning echoes to build a 3D picture of their environment — accurate to within centimetres.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🦭',
+    clue: 'This seal-like animal has external ear flaps and can walk on all four flippers. Unscramble it:',
+    answer: 'SEALION',
+    scramble: 'LAENSIO',
+    fact: '🎯 Sea lions can rotate their hind flippers forward to walk on land, unlike true seals which must wriggle. They\'re also highly trainable and were used by the US Navy.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🌊',
+    clue: 'True or False: <strong>Tsunamis</strong> travel in the deep ocean at the speed of a commercial jet aircraft.',
+    answer: true,
+    fact: '✈️ True! In deep ocean, tsunamis travel at ~800 km/h — as fast as a jet. Their wavelength can be 800km and height just 1 metre, making them nearly undetectable at sea.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐠',
+    clue: 'Which ocean creature has the most complex brain relative to its body size among invertebrates?',
+    choices: ['Giant Pacific Octopus', 'Mantis Shrimp', 'Cuttlefish', 'Nautilus'],
+    answer: 0,
+    fact: '🧠 The giant Pacific octopus has about 500 million neurons — more than most vertebrates. They can solve puzzles, use tools, and have distinct personalities.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌀',
+    clue: 'The global ocean circulation system driven by temperature and salinity differences. Unscramble this term:',
+    answer: 'THERMOHALINE',
+    scramble: 'HEOIARNTHELM',
+    fact: '🌍 The thermohaline circulation (or "ocean conveyor belt") takes ~1000 years to complete one cycle. It distributes heat around the planet and regulates climate.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐙',
+    clue: 'True or False: <strong>Box jellyfish</strong> have 24 eyes arranged around their bell, including four that can form proper images.',
+    answer: true,
+    fact: '👁️ True! Box jellyfish have 24 eyes in four clusters. Four of them can form images like vertebrate eyes. They actively hunt fish — making them unlike most jellyfish.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🦑',
+    clue: 'What is "marine snow"?',
+    choices: ['Tiny ice crystals in Arctic surface waters', 'White sand stirred up by currents', 'Continuous shower of organic particles sinking to the deep', 'Bioluminescent plankton blooms'],
+    answer: 2,
+    fact: '❄️ Marine snow is a constant gentle rain of dead organisms, feces, and organic particles falling from upper waters to the deep ocean. It\'s the main food source for many deep-sea creatures.'
+  },
+
+  // ── LEVEL 8: Ocean Chemistry ──
+  {
+    type: 'anagram',
+    emoji: '🌿',
+    clue: 'Microscopic marine organisms that form the base of the ocean food chain and produce most of Earth\'s oxygen. Unscramble this word:',
+    answer: 'PHYTOPLANKTON',
+    scramble: 'TAHNKNYOPLTOP',
+    fact: '🌱 There are more individual phytoplankton in the ocean than there are stars in the observable universe. They produce half of all oxygen on Earth through photosynthesis.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🌊',
+    clue: 'What causes tides on Earth?',
+    choices: ['Solar wind pushing ocean water', 'Earth\'s rotation creating centrifugal force', 'Gravitational pull of the Moon and Sun', 'Pressure changes in the atmosphere'],
+    answer: 2,
+    fact: '🌙 The Moon\'s gravity pulls on Earth\'s oceans, creating bulges of water on the near and far sides. The Sun contributes too — spring tides occur when they align.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🧪',
+    clue: 'True or False: Ocean acidification — caused by CO₂ absorption — is dissolving the shells of marine animals.',
+    answer: true,
+    fact: '🧪 True! The ocean has absorbed 30% of human CO₂ emissions. This forms carbonic acid, lowering pH and corroding shells and coral skeletons — threatening entire food chains.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌡️',
+    clue: 'The mass seasonal growth event of phytoplankton driven by returning sunlight and nutrients. Unscramble it:',
+    answer: 'SPRINGBLOOM',
+    scramble: 'GPSBIRLMONO',
+    fact: '🌸 The spring bloom is one of Earth\'s most dramatic biological events. Seen from space as a swirling green patch, it feeds billions of creatures and removes vast amounts of CO₂ from the air.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🧂',
+    clue: 'If all the salt in the ocean were spread over Earth\'s land surface, how deep would it be?',
+    choices: ['About 5cm', 'About 50cm', 'About 150m', 'About 5km'],
+    answer: 2,
+    fact: '🧂 The ocean contains 37.5 million billion tonnes of salt! If spread on land it would be 150 metres deep. This salinity has been roughly constant for hundreds of millions of years.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐟',
+    clue: 'True or False: <strong>Electric eels</strong> are not actually eels — they are a type of knifefish more closely related to catfish.',
+    answer: true,
+    fact: '⚡ True! Electric eels are knifefish native to South American rivers. They can discharge up to 860 volts — enough to stun a horse. They breathe air and must surface regularly.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌊',
+    clue: 'The boundary layer between warm surface water and colder deep water, where temperature drops sharply. Unscramble it:',
+    answer: 'THERMOCLINE',
+    scramble: 'LCETROHINME',
+    fact: '🌡️ The thermocline acts as a barrier between ocean layers, preventing mixing. Submarines can hide beneath it since it reflects sonar. It affects everything from fisheries to hurricane intensity.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐋',
+    clue: 'What is the purpose of the waxy substance called "ambergris" produced in sperm whale intestines?',
+    choices: ['It helps them digest giant squid beaks', 'It was historically used in perfumes', 'It attracts prey by mimicking prey scents', 'Both A and B'],
+    answer: 3,
+    fact: '💎 Ambergris forms around indigestible squid beaks and was historically worth its weight in gold as a perfume fixative. Fresh ambergris smells foul but aged pieces smell sweet and musky.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🪸',
+    clue: 'True or False: Coral reefs have existed on Earth for <strong>over 500 million years</strong>.',
+    answer: true,
+    fact: '🪸 True! Ancient reef-building organisms have existed since the Cambrian period. However, modern coral reefs as we know them are younger — about 50 million years old.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌀',
+    clue: 'A powerful rotating storm system that forms over warm tropical ocean waters. Unscramble it:',
+    answer: 'HURRICANE',
+    scramble: 'NHCIUREAR',
+    fact: '🌀 Hurricanes are fuelled by warm ocean water. They lose strength when they move over land or colder water. A single hurricane can release heat energy equivalent to 10,000 nuclear bombs.'
+  },
+
+  // ── LEVEL 9: Deep Sea Extremes ──
+  {
+    type: 'multiChoice',
+    emoji: '🦠',
+    clue: 'What is the deepest anyone has ever dived in a submersible to the bottom of the Mariana Trench?',
+    choices: ['James Cameron in 2012', 'Jacques Cousteau in 1960', 'Don Walsh & Jacques Piccard in 1960', 'Robert Ballard in 1985'],
+    answer: 2,
+    fact: '🚢 Don Walsh and Jacques Piccard reached Challenger Deep in the bathyscaphe Trieste in 1960 — a record that stood until James Cameron\'s solo dive in 2012.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐟',
+    clue: 'True or False: The <strong>barreleye fish</strong> has a transparent head, allowing it to look upward through its own skull.',
+    answer: true,
+    fact: '👀 True! The barreleye fish has a fluid-filled transparent dome on its head. Its tubular green eyes normally point upward to spot silhouettes of prey above, but can rotate forward too.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌋',
+    clue: 'Deep-sea ecosystems that exist around cracks in the ocean floor where methane and hydrogen sulfide seep out. Unscramble it:',
+    answer: 'COLDSEEP',
+    scramble: 'POCELDSE',
+    fact: '🌱 Cold seep communities survive without sunlight using chemosynthesis. Mussels, tubeworms, and even yeti crabs thrive here — fuelled by chemicals rather than light.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🦈',
+    clue: 'Which shark has a hammerhead shape? What advantage does the wide-set head provide?',
+    choices: ['Better hydrodynamics for speed', 'Wider field of vision and better prey detection', 'More space for a larger brain', 'Protection against parasites'],
+    answer: 1,
+    fact: '🔨 The hammerhead\'s wide head gives it 360° vertical vision and spreads electroreceptors across a wider area — allowing it to detect prey hiding under sand with incredible precision.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🫧',
+    clue: 'The deep-ocean zone below 6,000m, found only in ocean trenches. Unscramble this word:',
+    answer: 'HADAL',
+    scramble: 'DAAHL',
+    fact: '⬇️ The hadal zone (named after Hades) makes up less than 1% of the ocean floor but contains some of its most extreme and unique life. Tiny crustaceans called amphipods thrive at the very bottom.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🐙',
+    clue: 'True or False: The <strong>vampire squid</strong> actually feeds on blood from other creatures.',
+    answer: false,
+    fact: '🧛 False! Despite its dramatic name and cape-like webbing, the vampire squid feeds on "marine snow" — sinking organic particles. It\'s actually more closely related to octopuses than true squid.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐋',
+    clue: 'What record does the <strong>cuvier\'s beaked whale</strong> hold?',
+    choices: ['Fastest swimming marine mammal', 'Deepest and longest dive by any mammal', 'Largest brain of any animal', 'Loudest call relative to body size'],
+    answer: 1,
+    fact: '🏊 Cuvier\'s beaked whales have dived to 2,992 metres and held their breath for 3 hours and 42 minutes — the deepest and longest dives ever recorded for a mammal.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🔆',
+    clue: 'This chemical process powers life at deep-sea vents using chemicals instead of sunlight. Unscramble it:',
+    answer: 'CHEMOSYNTHESIS',
+    scramble: 'SEHICSSYNHEMTO',
+    fact: '🧬 Chemosynthesis was only discovered in 1977 when deep-sea vents were first explored. It changed our understanding of where life can exist — and where we might find it on other planets.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦑',
+    clue: 'True or False: The <strong>giant squid</strong> was considered purely mythological until the first photograph of a live one was taken in 2004.',
+    answer: true,
+    fact: '📸 True! Despite appearing in sailor\'s legends for centuries as the "Kraken", the first photograph of a live giant squid in its natural habitat wasn\'t taken until 2004 by Japanese scientists.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🌡️',
+    clue: 'At the bottom of the Mariana Trench, the pressure is approximately how many times greater than at the ocean surface?',
+    choices: ['10 times', '100 times', '600 times', '1,100 times'],
+    answer: 3,
+    fact: '⚖️ Pressure at Challenger Deep is about 1,100 times surface pressure — equivalent to 50 jumbo jets stacked on top of you. Organisms there have evolved pressure-resistant cell membranes to survive.'
+  },
+
+  // ── LEVEL 10: Master of the Abyss ──
+  {
+    type: 'anagram',
+    emoji: '🧬',
+    clue: 'Scientists believe life on Earth originated in the ocean — specifically at these superheated cracks on the seafloor. Unscramble it:',
+    answer: 'HYDROTHERMALVENTS',
+    scramble: 'LHAHDTRYVENERMOST',
+    fact: '🌋 Hydrothermal vents are the leading candidate for the origin of life on Earth. The chemicals and energy they provide could have sparked the first self-replicating molecules over 4 billion years ago.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🌊',
+    clue: 'What fraction of Earth\'s surface is covered by ocean?',
+    choices: ['51%', '61%', '71%', '81%'],
+    answer: 2,
+    fact: '🌍 Oceans cover 71% of Earth\'s surface and contain 97% of all water. Yet we\'ve explored less than 20% of the ocean — it remains Earth\'s last great frontier.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🦈',
+    clue: 'True or False: <strong>Whale sharks</strong> give birth to live young, with litters of up to 300 pups at a time.',
+    answer: true,
+    fact: '🐣 True! In 1995, a pregnant whale shark was found containing 304 pups — the largest litter of any vertebrate ever recorded. The pups hatch from eggs inside the mother.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🌀',
+    clue: 'The scientific study of the ocean — its physics, chemistry, biology, and geology. Unscramble it:',
+    answer: 'OCEANOGRAPHY',
+    scramble: 'AAHRNCGOOEYP',
+    fact: '🔭 Oceanography as a science began with the HMS Challenger expedition (1872–1876), which discovered thousands of new species and proved the deep sea was full of life.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐙',
+    clue: 'Which deep-sea creature can detach and regenerate its own arms as a defence mechanism, with each arm growing a new body?',
+    choices: ['The Starfish', 'The Brittle Star', 'The Sea Cucumber', 'The Flatworm'],
+    answer: 1,
+    fact: '✨ Brittle stars (relatives of starfish) can shed arms when threatened and each arm can regenerate an entirely new body. Some species reproduce this way intentionally!'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🌊',
+    clue: 'True or False: The <strong>Pacific Ocean</strong> is larger than all of Earth\'s landmasses combined.',
+    answer: true,
+    fact: '🌏 True! The Pacific Ocean covers about 165 million km² — larger than the total land area of Earth (149 million km²). It contains more than half of all ocean water on the planet.'
+  },
+  {
+    type: 'anagram',
+    emoji: '🦠',
+    clue: 'The deepest-living fish ever recorded, found at nearly 8,000 metres in the Mariana Trench. Unscramble it:',
+    answer: 'SNAILFISH',
+    scramble: 'ALHSFIINS',
+    fact: '🐟 The Mariana snailfish looks pale and gelatinous — its bones are semi-dissolved by pressure. It survives by using the pressure itself to keep its proteins stable, a biochemical miracle.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🐋',
+    clue: 'What is the term for the mass stranding of whales and dolphins on beaches, which remains poorly understood?',
+    choices: ['Cetacean grounding', 'Mass beaching', 'Cetacean stranding', 'Marine exodus'],
+    answer: 2,
+    fact: '🏖️ Cetacean strandings occur worldwide and may be caused by sonar interference, illness, geomagnetic disruption, or following a sick leader. Pilot whales are particularly prone to mass strandings.'
+  },
+  {
+    type: 'trueFalse',
+    emoji: '🧬',
+    clue: 'True or False: Dolphins have been observed using sea sponges as tools to protect their snouts while foraging on the seafloor.',
+    answer: true,
+    fact: '🧽 True! A group of bottlenose dolphins in Shark Bay, Australia, learned to wear sponges on their snouts as protective gloves while digging for fish. This cultural behaviour is passed from mothers to daughters.'
+  },
+  {
+    type: 'multiChoice',
+    emoji: '🌍',
+    clue: 'If all the ice in Antarctica melted, global sea levels would rise by approximately how much?',
+    choices: ['About 1 metre', 'About 10 metres', 'About 60 metres', 'About 200 metres'],
+    answer: 2,
+    fact: '🧊 Antarctic ice contains 26.5 million cubic kilometres of ice. If it all melted, sea levels would rise ~58–60 metres — submerging most coastal cities on Earth including London, New York, and Shanghai.'
+  }
+];
+
+// ── LEVELS CONFIG ──
+const ROUNDS_PER_LEVEL = 10;
+const LEVELS = [
+  { name: 'Shallow Waters',     depth: '0–200m',      emoji: '🌊', color: '#00e5ff' },
+  { name: 'The Twilight Zone',  depth: '200–1000m',   emoji: '🌑', color: '#00ffb3' },
+  { name: 'The Midnight Zone',  depth: '1000–4000m',  emoji: '🦑', color: '#7b61ff' },
+  { name: 'The Abyssal Plain',  depth: '4000–6000m',  emoji: '🌋', color: '#ff6b35' },
+  { name: 'The Hadal Zone',     depth: '6000–8000m',  emoji: '💀', color: '#ff4d6d' },
+  { name: 'Coral Kingdom',      depth: 'Reef Systems',emoji: '🪸', color: '#ff9f43' },
+  { name: 'Migration Paths',    depth: 'Open Ocean',  emoji: '🐢', color: '#48dbfb' },
+  { name: 'Ocean Chemistry',    depth: 'All Depths',  emoji: '🧪', color: '#1dd1a1' },
+  { name: 'Deep Sea Extremes',  depth: '8000–11000m', emoji: '🔬', color: '#ff6b81' },
+  { name: 'Master of the Abyss',depth: 'Challenger Deep', emoji: '🏆', color: '#ffd32a' },
+];
+
+// ── STATE ──
+let state = { level: 0, round: 0, score: 0, lives: 3, correct: 0, answered: false, anagramLetters: [], anagramAnswer: [], dragTileIdx: null };
+
+function currentLevelPuzzles() {
+  const start = state.level * ROUNDS_PER_LEVEL;
+  return PUZZLES.slice(start, start + ROUNDS_PER_LEVEL);
+}
+
+function currentPuzzle() {
+  return currentLevelPuzzles()[state.round];
+}
+
+function restartGame() {
+  if (window._anagramKeyHandler) { document.removeEventListener('keydown', window._anagramKeyHandler); window._anagramKeyHandler = null; }
+  state = { level: 0, round: 0, score: 0, lives: 3, correct: 0, answered: false, anagramLetters: [], anagramAnswer: [], dragTileIdx: null };
+  document.getElementById('end-screen').classList.remove('show');
+  document.getElementById('level-screen').classList.remove('show');
+  document.getElementById('game-card').style.display = '';
+  buildProgressDots();
+  renderRound();
+}
+
+function startNextLevel() {
+  if (window._anagramKeyHandler) { document.removeEventListener('keydown', window._anagramKeyHandler); window._anagramKeyHandler = null; }
+  state.level++;
+  state.round = 0;
+  state.lives = 3; // refresh lives each level
+  state.answered = false;
+  state.anagramLetters = [];
+  state.anagramAnswer = [];
+  document.getElementById('level-screen').classList.remove('show');
+  document.getElementById('game-card').style.display = '';
+  buildProgressDots();
+  renderRound();
+}
+
+function buildProgressDots() {
+  const c = document.getElementById('progress-dots');
+  c.innerHTML = '';
+  const puzzles = currentLevelPuzzles();
+  puzzles.forEach((_,i)=>{
+    const d = document.createElement('div');
+    d.className = 'dot' + (i===0?' current':'');
+    d.id = 'dot-'+i;
+    c.appendChild(d);
+  });
+}
+
+function updateDot(i, status) {
+  const d = document.getElementById('dot-'+i);
+  if(!d) return;
+  d.className = 'dot ' + (status==='done'?'done':status==='wrong'?'wrong-dot':'current');
+}
+
+function renderRound() {
+  const p = currentPuzzle();
+  if (!p) { endGame(); return; }
+  state.answered = false;
+  const lv = LEVELS[state.level] || LEVELS[LEVELS.length-1];
+  document.getElementById('round-val').textContent = `${state.round+1} / ${ROUNDS_PER_LEVEL}`;
+  document.getElementById('score-val').textContent = state.score;
+  document.getElementById('level-badge').textContent = `${lv.emoji} ${lv.name}`;
+  document.getElementById('level-badge').style.color = lv.color;
+  updateLives();
+  updateDot(state.round, 'current');
+  document.getElementById('creature-emoji').textContent = p.emoji;
+  document.getElementById('round-label').textContent = `Level ${state.level+1} · Round ${state.round+1} — ${typeLabel(p.type)}`;
+  document.getElementById('clue-text').innerHTML = p.clue;
+  const area = document.getElementById('puzzle-area');
+  area.innerHTML = '';
+  if(p.type==='anagram') renderAnagram(p, area);
+  else if(p.type==='multiChoice') renderMultiChoice(p, area);
+  else if(p.type==='trueFalse') renderTrueFalse(p, area);
+}
+
+function typeLabel(t) { return {anagram:'Anagram',multiChoice:'Multiple Choice',trueFalse:'True or False'}[t]||t; }
+
+// ── ANAGRAM ──
+function renderAnagram(p, area) {
+  const letters = p.scramble.split('');
+  state.anagramLetters = letters.map((l,i)=>({letter:l,idx:i,used:false}));
+  state.anagramAnswer = [];
+
+  area.innerHTML = `
+    <div class="puzzle-type-label">Click · drag · or type your answer</div>
+    <div class="answer-row" id="answer-row"></div>
+    <div class="tiles-wrap" id="tiles-wrap"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="clearAnagram()">Clear</button>
+      <button class="btn btn-primary" id="check-btn" onclick="checkAnagram()" disabled>Check</button>
+    </div>
+  `;
+  renderAnswerSlots(p);
+  renderTiles();
+  setupKeyboard(p);
+  setupDropZone(p);
+}
+
+function renderAnswerSlots(p) {
+  const row = document.getElementById('answer-row');
+  if (!row) return;
+  row.innerHTML = '';
+  const wordLengths = p.answer.split(' ').map(w=>w.length);
+  let slotIdx = 0;
+  wordLengths.forEach((len, wi)=>{
+    for(let i=0;i<len;i++){
+      const slot = document.createElement('div');
+      const filled = state.anagramAnswer[slotIdx];
+      slot.className = 'answer-slot' + (filled?' filled':'');
+      slot.id = 'slot-'+slotIdx;
+      slot.textContent = filled ? filled.letter : '';
+      slot.dataset.slotIdx = slotIdx;
+      // click to remove
+      slot.onclick = ()=>removeFromAnswer(slotIdx);
+      // drag-over highlight
+      slot.addEventListener('dragover', e=>{ e.preventDefault(); slot.classList.add('drag-over'); });
+      slot.addEventListener('dragleave', ()=>slot.classList.remove('drag-over'));
+      slot.addEventListener('drop', e=>{ e.preventDefault(); slot.classList.remove('drag-over'); handleDropOnSlot(slotIdx); });
+      row.appendChild(slot);
+      slotIdx++;
+    }
+    if(wi < wordLengths.length-1){
+      const sp = document.createElement('div');
+      sp.className = 'answer-slot space'; sp.textContent = ' ';
+      row.appendChild(sp);
+    }
+  });
+}
+
+function renderTiles() {
+  const wrap = document.getElementById('tiles-wrap');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  state.anagramLetters.forEach((l,i)=>{
+    const t = document.createElement('div');
+    t.className = 'tile'+(l.used?' used':'');
+    t.textContent = l.letter;
+    t.id = 'tile-'+i;
+    t.draggable = !l.used;
+    // click
+    t.onclick = ()=>addToAnswer(i);
+    // drag start
+    t.addEventListener('dragstart', e=>{
+      if(l.used){ e.preventDefault(); return; }
+      state.dragTileIdx = i;
+      t.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    t.addEventListener('dragend', ()=>t.classList.remove('dragging'));
+    wrap.appendChild(t);
+  });
+}
+
+// drop on a slot — fills next empty or specific slot
+function handleDropOnSlot(slotIdx) {
+  if (state.dragTileIdx == null) return;
+  const tileIdx = state.dragTileIdx;
+  state.dragTileIdx = null;
+  if (state.anagramLetters[tileIdx].used) return;
+  const p = PUZZLES[state.round];
+  const totalLetters = p.answer.replace(/ /g,'').length;
+  // insert at slotIdx if empty, otherwise append
+  if (slotIdx < state.anagramAnswer.length) {
+    // slot already filled — just append instead
+    addToAnswer(tileIdx);
+  } else if (slotIdx === state.anagramAnswer.length) {
+    addToAnswer(tileIdx);
+  } else {
+    addToAnswer(tileIdx); // append to end
+  }
+}
+
+// drop on tiles wrap = remove last answer letter
+function setupDropZone(p) {
+  const wrap = document.getElementById('tiles-wrap');
+  if (!wrap) return;
+  wrap.addEventListener('dragover', e=>e.preventDefault());
+  wrap.addEventListener('drop', e=>{
+    e.preventDefault();
+    // dropped back on tiles = remove last placed letter
+    if (state.anagramAnswer.length > 0) removeFromAnswer(state.anagramAnswer.length - 1);
+  });
+}
+
+// ── KEYBOARD INPUT ──
+function setupKeyboard(p) {
+  if (window._anagramKeyHandler) document.removeEventListener('keydown', window._anagramKeyHandler);
+  const totalLetters = p.answer.replace(/ /g,'').length;
+
+  window._anagramKeyHandler = (e) => {
+    if (state.answered) return;
+    const currentP = currentPuzzle();
+    if (!currentP || currentP.type !== 'anagram') return;
+    const totalLetters = currentP.answer.replace(/ /g,'').length;
+
+    const key = e.key.toUpperCase();
+
+    // Backspace = remove last letter
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      if (state.anagramAnswer.length > 0) removeFromAnswer(state.anagramAnswer.length - 1);
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (state.anagramAnswer.length === totalLetters) checkAnagram();
+      return;
+    }
+    if (key.length === 1 && key >= 'A' && key <= 'Z') {
+      if (state.anagramAnswer.length >= totalLetters) return;
+      const matchIdx = state.anagramLetters.findIndex(l => l.letter === key && !l.used);
+      if (matchIdx !== -1) addToAnswer(matchIdx);
+    }
+  };
+  document.addEventListener('keydown', window._anagramKeyHandler);
+}
+
+function addToAnswer(tileIdx) {
+  const p = currentPuzzle();
+  const totalLetters = p.answer.replace(/ /g,'').length;
+  if(state.anagramAnswer.length >= totalLetters) return;
+  if(state.anagramLetters[tileIdx].used) return;
+  state.anagramLetters[tileIdx].used = true;
+  state.anagramAnswer.push({letter:state.anagramLetters[tileIdx].letter, tileIdx});
+  renderAnswerSlots(p); renderTiles();
+  document.getElementById('check-btn').disabled = state.anagramAnswer.length < totalLetters;
+}
+
+function removeFromAnswer(slotIdx) {
+  if(slotIdx >= state.anagramAnswer.length) return;
+  const removed = state.anagramAnswer.splice(slotIdx,1)[0];
+  state.anagramLetters[removed.tileIdx].used = false;
+  renderAnswerSlots(currentPuzzle()); renderTiles();
+  document.getElementById('check-btn').disabled = true;
+}
+
+function clearAnagram() {
+  state.anagramAnswer = [];
+  state.anagramLetters.forEach(l=>l.used=false);
+  renderAnswerSlots(currentPuzzle()); renderTiles();
+  document.getElementById('check-btn').disabled = true;
+}
+
+function checkAnagram() {
+  if(state.answered) return;
+  const p = currentPuzzle();
+  const guess = state.anagramAnswer.map(a=>a.letter).join('');
+  const correct = guess === p.answer.replace(/ /g,'');
+  showFeedback(correct, p.fact, p.answer);
+}
+
+// ── MULTI CHOICE ──
+function renderMultiChoice(p, area) {
+  let html = `<div class="puzzle-type-label">Select the correct answer</div><div class="choices">`;
+  p.choices.forEach((c,i)=>{
+    html += `<button class="choice-btn" onclick="checkChoice(${i})">${c}</button>`;
+  });
+  html += `</div><div class="feedback" id="feedback"></div>`;
+  area.innerHTML = html;
+}
+
+function checkChoice(idx) {
+  if(state.answered) return;
+  const p = PUZZLES[state.round];
+  const btns = document.querySelectorAll('.choice-btn');
+  btns.forEach(b=>b.disabled=true);
+  btns[idx].classList.add(idx===p.answer?'correct':'wrong');
+  if(idx!==p.answer) btns[p.answer].classList.add('correct');
+  showFeedback(idx===p.answer, p.fact, p.choices[p.answer]);
+}
+
+// ── TRUE/FALSE ──
+function renderTrueFalse(p, area) {
+  area.innerHTML = `
+    <div class="puzzle-type-label">Is this statement true or false?</div>
+    <div class="tf-row">
+      <button class="tf-btn" onclick="checkTF(true)">True</button>
+      <button class="tf-btn" onclick="checkTF(false)">False</button>
+    </div>
+    <div class="feedback" id="feedback"></div>
+  `;
+}
+
+function checkTF(val) {
+  if(state.answered) return;
+  const p = PUZZLES[state.round];
+  const btns = document.querySelectorAll('.tf-btn');
+  btns.forEach(b=>b.disabled=true);
+  const correct = val === p.answer;
+  btns[val?0:1].classList.add(correct?'correct':'wrong');
+  if(!correct) btns[p.answer?0:1].classList.add('correct');
+  showFeedback(correct, p.fact, p.answer ? 'True' : 'False');
+}
+
+// ── FEEDBACK ──
+function showFeedback(correct, fact, answer) {
+  state.answered = true;
+  const fb = document.getElementById('feedback');
+  if(!fb) return;
+
+  if(correct) {
+    state.score += 100;
+    state.correct++;
+    fb.className = 'feedback show correct-fb';
+    fb.innerHTML = `✦ Correct! ${fact}`;
+    document.getElementById('score-val').textContent = state.score;
+    document.getElementById('score-val').classList.add('pop');
+    setTimeout(()=>document.getElementById('score-val').classList.remove('pop'),300);
+    updateDot(state.round, 'done');
+  } else {
+    state.lives--;
+    updateLives();
+    fb.className = 'feedback show wrong-fb';
+    fb.innerHTML = `✗ Not quite. The answer was <strong>${answer}</strong>. ${fact}`;
+    document.getElementById('game-card').classList.add('shake');
+    setTimeout(()=>document.getElementById('game-card').classList.remove('shake'),350);
+    updateDot(state.round, 'wrong');
+  }
+
+  fb.innerHTML += `<br><br><button class="btn btn-primary" style="margin-top:4px" onclick="nextRound()">${state.round+1 < ROUNDS_PER_LEVEL ? 'Next →' : state.level >= LEVELS.length-1 ? 'See Results' : 'Level Complete →'}</button>`;
+  if(state.lives<=0){ fb.innerHTML += ''; setTimeout(endGame, 300); }
+}
+
+function updateLives() {
+  const hearts = ['❤️','❤️','❤️'].slice(0,state.lives).join('') || '💀';
+  document.getElementById('lives-val').textContent = hearts;
+}
+
+function nextRound() {
+  if (window._anagramKeyHandler) { document.removeEventListener('keydown', window._anagramKeyHandler); window._anagramKeyHandler = null; }
+  state.round++;
+  if (state.lives <= 0) { endGame(); return; }
+  if (state.round >= ROUNDS_PER_LEVEL) {
+    // level complete!
+    const isLastLevel = state.level >= LEVELS.length - 1;
+    if (isLastLevel) { endGame(); return; }
+    showLevelComplete();
+    return;
+  }
+  renderRound();
+}
+
+function showLevelComplete() {
+  document.getElementById('game-card').style.display = 'none';
+  const lv = LEVELS[state.level];
+  const nextLv = LEVELS[state.level + 1];
+  const ls = document.getElementById('level-screen');
+  document.getElementById('lc-emoji').textContent = '🎉';
+  document.getElementById('lc-title').textContent = `Level ${state.level + 1} Complete!`;
+  document.getElementById('lc-subtitle').textContent = `You've mastered ${lv.name}`;
+  document.getElementById('lc-score').textContent = state.score;
+  document.getElementById('lc-correct').textContent = `${state.correct}/${(state.level+1)*ROUNDS_PER_LEVEL}`;
+  document.getElementById('lc-next-name').textContent = `${nextLv.emoji} ${nextLv.name}`;
+  document.getElementById('lc-next-depth').textContent = nextLv.depth;
+  ls.classList.add('show');
+}
+
+function endGame() {
+  if (window._anagramKeyHandler) { document.removeEventListener('keydown', window._anagramKeyHandler); window._anagramKeyHandler = null; }
+  document.getElementById('game-card').style.display='none';
+  document.getElementById('level-screen').classList.remove('show');
+  const es = document.getElementById('end-screen');
+  es.classList.add('show');
+  const total = LEVELS.length * ROUNDS_PER_LEVEL;
+  const pct = Math.round((state.correct / total) * 100);
+  document.getElementById('final-score').textContent = state.score;
+  document.getElementById('final-correct').textContent = `${state.correct}/${total}`;
+  document.getElementById('final-pct').textContent = pct+'%';
+  const trophy = pct>=80?'🏆':pct>=50?'🥈':'🦑';
+  document.getElementById('end-trophy').textContent = trophy;
+  document.getElementById('end-title').textContent = pct>=80?'Deep Sea Expert!':pct>=50?'Ocean Scholar':'Back to the Surface…';
+  document.getElementById('end-subtitle').textContent = pct>=80?'You know the abyss like your own backyard.':pct>=50?'Solid knowledge of the deep — keep exploring!':'The ocean keeps its secrets… for now.';
+}
+
+// ── INIT ──
+buildProgressDots();
+renderRound();
+</script>
+</body>
+</html>
